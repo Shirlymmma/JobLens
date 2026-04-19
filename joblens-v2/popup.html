@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>JobLens</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<div class="shell">
+
+  <!-- ── Header ── -->
+  <div class="hdr">
+    <div class="logo">
+      <div class="logo-icon">🔍</div>
+      <div class="logo-text">Job<span>Lens</span></div>
+    </div>
+    <div class="hdr-right">
+      <button class="icon-btn" id="btn-history" title="申请追踪">📋</button>
+      <button class="avatar" id="btn-profile" title="简历 & 设置">?</button>
+    </div>
+  </div>
+
+  <!-- ── Nav (2 tabs only) ── -->
+  <div class="nav">
+    <div class="tab active" data-tab="analyze">分析</div>
+    <div class="tab" data-tab="history">申请追踪</div>
+  </div>
+
+  <!-- ── Main Body ── -->
+  <div class="body">
+
+    <!-- ══ ANALYZE ══ -->
+    <div class="panel active" id="panel-analyze">
+
+      <div class="alert alert-warn" id="api-warn" style="display:none">
+        ⚠️ 请先填写 <strong id="goto-api">Gemini API Key</strong>（点击头像 → 功能偏好）
+      </div>
+      <div class="alert alert-warn" id="resume-warn" style="display:none">
+        📄 请先填写 <strong id="goto-resume">简历信息</strong>（点击右上角头像）
+      </div>
+
+      <!-- Idle -->
+      <div id="idle-state">
+        <div class="sec-label">当前页面</div>
+        <div id="detected-job" style="display:none">
+          <div class="site-badge"><div class="site-dot"></div><span id="det-site">LinkedIn</span>&nbsp;· 已识别职位</div>
+          <div class="jd-card">
+            <div class="jd-title" id="det-title">—</div>
+            <div class="jd-meta"  id="det-meta"></div>
+          </div>
+        </div>
+        <div id="manual-area">
+          <div class="sec-label" style="margin-top:4px">手动粘贴 JD</div>
+          <div class="field"><input id="m-title"   class="field-input" placeholder="职位名称（可选）"></div>
+          <div class="field"><input id="m-company" class="field-input" placeholder="公司名称（可选）"></div>
+          <div class="field"><textarea id="m-jd" class="field-input" rows="5" placeholder="将职位描述全文粘贴到这里..."></textarea></div>
+        </div>
+        <button class="analyze-btn" id="analyze-btn">✨ 开始匹配分析</button>
+      </div>
+
+      <!-- Loading -->
+      <div id="loading-state" style="display:none">
+        <div class="loading-wrap">
+          <div class="spinner"></div>
+          <div class="load-text">AI 正在分析中...</div>
+          <div class="load-sub" id="load-sub">解析职位要求</div>
+        </div>
+      </div>
+
+      <!-- Result -->
+      <div id="result-state" style="display:none">
+
+        <div class="score-hero md" id="score-hero">
+          <div class="score-num" id="score-num">—</div>
+          <div class="score-label">综合匹配度</div>
+          <div class="verdict" id="verdict">—</div>
+          <div class="sponsor-row">Visa Sponsor：<span id="sponsor-badge">—</span></div>
+        </div>
+
+        <div class="sec-title">维度详情 · 点击展开原因</div>
+        <div class="dim-list" id="dim-list"></div>
+
+        <div class="warn-card" id="warn-card" style="display:none">
+          ⚠️ <span id="warn-text"></span>
+        </div>
+
+        <div class="sec-title">AI 分析总结 & 建议</div>
+        <div class="ai-card" id="ai-card">
+          <div class="ai-card-hdr"><div class="ai-icon">✦</div><div class="ai-card-title">匹配分析</div></div>
+          <div class="ai-body" id="ai-body">—</div>
+          <div class="ai-div"></div>
+          <div class="ai-reco-title">申请前建议补强</div>
+          <div class="reco-list" id="reco-list"></div>
+        </div>
+
+        <div class="sec-title">公司简介</div>
+        <div class="company-card" id="company-card">
+          <div class="co-hdr">
+            <div class="co-logo" id="co-logo">?</div>
+            <div><div class="co-name" id="co-name">—</div><div class="co-sub" id="co-sub">—</div></div>
+          </div>
+          <div class="co-pills" id="co-pills"></div>
+          <div class="co-desc" id="co-desc">—</div>
+        </div>
+
+        <div class="sec-title">JD 摘要</div>
+        <div class="summary-card" id="summary-card"></div>
+
+        <!-- Cover Letter -->
+        <div class="tool-wrap">
+          <button class="tool-toggle" id="cl-toggle">
+            <span>✍️ &nbsp;生成 Cover Letter</span><span class="chevron">▾</span>
+          </button>
+          <div class="tool-body" id="cl-body">
+            <div class="txt-muted">AI 根据你的简历和此 JD，直接生成一封完整的 Cover Letter，可一键复制使用。</div>
+            <button class="gen-btn" id="cl-gen-btn">点击生成（消耗 1 次 API）</button>
+            <div id="cl-output" style="display:none">
+              <div class="cl-divider"></div>
+              <div class="cl-toolbar">
+                <span class="cl-label" id="cl-label">Cover Letter</span>
+                <button class="copy-btn" id="cl-copy-btn">复制全文</button>
+              </div>
+              <div class="cl-text" id="cl-text"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resume optimization -->
+        <div class="tool-wrap" style="margin-top:6px">
+          <button class="tool-toggle" id="ro-toggle">
+            <span>📄 &nbsp;简历优化建议</span><span class="chevron">▾</span>
+          </button>
+          <div class="tool-body" id="ro-body">
+            <div class="txt-muted">AI 对比简历与 JD，指出哪些描述可改写得更匹配，包括措辞、关键词和结构建议。</div>
+            <button class="gen-btn" id="ro-gen-btn">点击生成（消耗 1 次 API）</button>
+            <div class="tool-points" id="ro-points" style="display:none"></div>
+          </div>
+        </div>
+
+        <button class="secondary-btn" id="reanalyze-btn">↩ 重新分析</button>
+      </div>
+    </div>
+
+    <!-- ══ HISTORY ══ -->
+    <div class="panel" id="panel-history">
+      <div class="sec-label">申请追踪</div>
+      <div id="hist-list"></div>
+    </div>
+
+  </div><!-- end body -->
+
+  <!-- ══ Profile Side Panel (slides in from right) ══ -->
+  <div class="profile-panel" id="profile-panel">
+    <div class="profile-panel-hdr">
+      <div class="profile-panel-title">简历 & 设置</div>
+      <button class="close-btn" id="close-profile">✕</button>
+    </div>
+    <div class="profile-panel-body">
+
+      <div class="profile-hero">
+        <div class="p-avatar" id="p-avatar-big">?</div>
+        <div><div class="p-name" id="p-name-display">未填写</div><div class="p-role" id="p-role-display">点击下方填写简历</div></div>
+      </div>
+
+      <!-- Resume accordion -->
+      <div class="acc-item">
+        <div class="acc-hdr open" id="acc-resume">📄 &nbsp;基本信息 & 简历<span class="acc-ch">▾</span></div>
+        <div class="acc-body open">
+          <input type="file" id="pdf-input" accept=".pdf">
+          <div class="upload-zone" id="upload-zone">
+            <div style="font-size:20px;margin-bottom:4px">📄</div>
+            <div style="font-size:12px;color:var(--text2);font-weight:500" id="upload-text">点击上传 PDF 简历</div>
+            <div style="font-size:10px;color:var(--muted);margin-top:2px" id="upload-sub">AI 自动解析所有字段 · 支持 .pdf</div>
+          </div>
+          <div class="divider">或手动填写 / 补充</div>
+          <div class="field"><div class="field-label">姓名</div><input id="p-name" class="field-input" placeholder="Your Name"></div>
+          <div class="field"><div class="field-label">最高学历</div><input id="p-edu" class="field-input" placeholder="e.g. B.S. Computer Science, USC, 2024"></div>
+          <div class="field"><div class="field-label">总工作年限（含实习）</div><input id="p-years" class="field-input" placeholder="e.g. 1.5 年"></div>
+          <div class="field">
+            <div class="field-label">技能（Enter 添加）</div>
+            <div class="skills-wrap" id="skills-wrap"><input class="skill-input" id="skill-input" placeholder="输入后按 Enter，上传简历自动填充"></div>
+          </div>
+          <div class="sec-row"><div class="sec-row-title">工作 / 实习经历</div><button class="add-link" id="add-exp-btn">+ 添加</button></div>
+          <div class="add-form" id="exp-form">
+            <div class="field"><input class="field-input" id="ef-role" placeholder="职位名称"></div>
+            <div class="field"><input class="field-input" id="ef-co"   placeholder="公司名称"></div>
+            <div class="form2 field">
+              <input class="field-input" id="ef-s" placeholder="开始 e.g. Jun 2023">
+              <input class="field-input" id="ef-e" placeholder="结束 e.g. Present">
+            </div>
+            <div class="form-btns">
+              <button class="btn-sm pri" id="exp-save">保存</button>
+              <button class="btn-sm sec" id="exp-cancel">取消</button>
+            </div>
+          </div>
+          <div id="exp-list"></div>
+          <div class="sec-row"><div class="sec-row-title">项目经历</div><button class="add-link" id="add-proj-btn">+ 添加</button></div>
+          <div class="add-form" id="proj-form">
+            <div class="field"><input class="field-input" id="pf-name" placeholder="项目名称"></div>
+            <div class="field"><textarea class="field-input" id="pf-desc" rows="2" placeholder="简短描述（技术栈、成果等）"></textarea></div>
+            <div class="form-btns">
+              <button class="btn-sm pri" id="proj-save">保存</button>
+              <button class="btn-sm sec" id="proj-cancel">取消</button>
+            </div>
+          </div>
+          <div id="proj-list"></div>
+          <div class="field" style="margin-top:10px">
+            <div class="field-label">职业目标 <span class="opt">optional</span></div>
+            <textarea id="p-goal" class="field-input" rows="3" placeholder="留空则 AI 根据经历自动推断。填写后用于「职业发展契合」评分。"></textarea>
+          </div>
+          <div class="field">
+            <div class="field-label">行业 / 公司偏好 <span class="opt">optional</span></div>
+            <input id="p-pref" class="field-input" placeholder="e.g. B2B SaaS, 初创期, 远程可">
+          </div>
+        </div>
+      </div>
+
+      <!-- Weights accordion -->
+      <div class="acc-item">
+        <div class="acc-hdr" id="acc-weights">⚖️ &nbsp;匹配权重设置<span class="acc-ch">▾</span></div>
+        <div class="acc-body">
+          <select class="preset-select" id="preset-sel">
+            <option value="default">⚖️ 综合推荐（默认）</option>
+            <option value="fast">⚡ 快速求职 — 技能 & 经历优先</option>
+            <option value="direction">🚀 方向优先 — 注重长期发展</option>
+            <option value="pivot">🔀 转行探索 — 淡化经历背景</option>
+            <option value="custom">✏️ 自定义</option>
+          </select>
+          <div id="weight-list"></div>
+          <div class="wt-total ok" id="wt-total"><span>权重总计</span><span id="wt-val">100% ✓</span></div>
+          <div class="txt-muted mt8">手动拖动滑块后自动切换为「自定义」模式</div>
+        </div>
+      </div>
+
+      <!-- Preferences & API -->
+      <div class="acc-item">
+        <div class="acc-hdr" id="acc-prefs">⚙️ &nbsp;功能偏好 & API Key<span class="acc-ch">▾</span></div>
+        <div class="acc-body">
+          <div class="toggle-row">打开招聘网站自动分析<button class="toggle" id="tog-auto"></button></div>
+          <div class="toggle-row">Sponsor 信息高亮提示<button class="toggle on" id="tog-sponsor"></button></div>
+          <div class="toggle-row">显示薪资参考数据<button class="toggle on" id="tog-salary"></button></div>
+          <div class="field" style="margin-top:10px">
+            <div class="field-label">Gemini API Key</div>
+            <div class="api-wrap">
+              <input id="api-key" class="field-input" type="password" placeholder="AIza...（Gemini）或 sk-...（OpenAI）">
+              <span class="api-vis" id="api-vis">显示</span>
+            </div>
+            <div class="txt-muted mt4">
+              Gemini 免费：<a href="https://aistudio.google.com" target="_blank" style="color:var(--accent)">aistudio.google.com</a>（需绑卡激活）<br>OpenAI 付费：<a href="https://platform.openai.com/api-keys" target="_blank" style="color:var(--accent)">platform.openai.com</a>（充 $5 可用很久）
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button class="save-btn" id="save-all-btn">💾 保存所有设置</button>
+
+    </div>
+  </div>
+
+</div><!-- end shell -->
+<script src="popup.js"></script>
+</body>
+</html>
